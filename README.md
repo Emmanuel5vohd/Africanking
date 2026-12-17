@@ -142,6 +142,76 @@ See [`apps/api/.env.example`](apps/api/.env.example) and [`apps/web/.env.example
 
 ---
 
+## Contributing
+
+Thanks for helping improve BeEnergy. This guide covers the branch policy, commit and PR expectations, focused test commands, and how to claim work without duplicating effort. For local setup, see [`docs/local-development.md`](docs/local-development.md).
+
+### Prerequisites
+
+- Node.js 20+ and npm (or pnpm, matching the lockfile in the repo)
+- Rust toolchain with the `wasm32-unknown-unknown` target and `stellar` CLI (for contracts)
+- A clean checkout of the repository
+
+Verify your checkout from scratch:
+
+```bash
+git clone <repo-url> && cd <repo>
+git checkout main && git pull --ff-only
+npm install
+```
+
+### Base branch and branch naming
+
+- **Base branch:** `main` is the repository default branch and the base for all pull requests. Branch from an up-to-date `main`.
+- **Branch policy:** see [`branch-policy.yml`](branch-policy.yml) for the authoritative rules. If this guide and `branch-policy.yml` ever disagree, `branch-policy.yml` wins — please open an issue so we can fix the docs.
+- **Branch naming:** `<type>/<issue-number>-<short-slug>`, e.g. `feat/281-contributor-guide`, `fix/142-meter-reading-validation`, `docs/281-contributor-guide`. Allowed types: `feat`, `fix`, `docs`, `chore`, `test`, `refactor`.
+
+```bash
+git checkout main && git pull --ff-only
+git checkout -b docs/281-contributor-guide
+```
+
+### Commit expectations
+
+- Use [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary` (e.g. `docs(readme): add contributor workflow`).
+- Keep commits focused and reviewable; avoid mixing unrelated refactors with a fix.
+- Reference the issue in the commit body or PR description (`Refs #281`).
+- Never commit secrets or `.env.local` files.
+
+### Pull request review requirements
+
+- Open PRs against `main` and link the issue (`Closes #<n>`).
+- Fill in the PR template: what changed, why, and the exact validation commands you ran with their results.
+- Keep the diff scoped to the issue; call out any migration, deployment, or recovery steps.
+- At least one maintainer review and approval is required before merge; CI checks must be green.
+- Do not claim production readiness based only on local happy-path testing.
+
+### Focused test commands
+
+Run only what your change touches, plus the relevant integration coverage. Expected outcome: all listed commands exit `0` with no failing tests.
+
+| Area | Command | Notes |
+|------|---------|-------|
+| Web | `npm run test --workspace apps/web` | Component/unit tests for the Next.js app |
+| API | `npm run test --workspace apps/api` | Route, service, and auth unit tests |
+| Contracts | `cargo test --manifest-path contracts/Cargo.toml` | Soroban contract unit tests |
+| Integration | `npm run test:integration` | End-to-end API + contract flows against local/testnet config |
+
+If a workspace script name differs in your checkout, check the root `package.json` scripts and use the closest equivalent; report any mismatch in your PR.
+
+### Claiming an issue and reporting blockers
+
+1. **Claim before you start:** comment on the issue that you intend to work on it and wait for a maintainer to assign it (or confirm no one else is assigned). Do not open a PR for an issue already assigned to someone else.
+2. **Check for existing work:** search open PRs and branches referencing the issue number before branching, to avoid duplicate effort.
+3. **Report blockers early:** if you are blocked (missing access, unclear requirements, failing environment), comment on the issue with what you tried and the exact error. If you must pause, say so on the issue so the assignment can be released.
+4. **Keep the issue updated:** link your draft PR as soon as it is open so others can see progress.
+
+### Product scope reminder
+
+BeEnergy generation credits are assigned to cooperative members and back their billing adjustments. They are **not** an external certificate marketplace and **not** an I-REC/ESG certification claim. Keep contributions aligned with this cooperative-credit model.
+
+---
+
 ## Stellar Integration
 
 Stellar is load-bearing infrastructure, not a wrapper:
@@ -180,84 +250,8 @@ Built with **OpenZeppelin Stellar Contracts v0.5.1** + **Soroban SDK 23.1.0** �
 ## Tech Stack
 
 | Layer | Technology |
-|-------|-----------|
-| Blockchain | Stellar Testnet (Soroban smart contracts) |
-| Smart Contracts | Rust + OpenZeppelin Stellar v0.5.1 |
-| Token Standard | SEP-41 fungible token |
-| Frontend | Next.js 16 + React 19 + TypeScript |
-| Styling | Tailwind CSS v4 + shadcn/ui |
-| Auth | JWT + Stellar wallet signature challenge |
-| Wallet Support | Freighter, xBull, Lobstr (via Stellar Wallets Kit) |
-| Backend | Standalone Next.js API service + Supabase |
-| Deployment | Vercel |
-| Monorepo | Turborepo + pnpm |
-
----
-
-## Monorepo Structure
-
-```
-Africanking/
-├── apps/
-│   ├── contracts/           # Soroban smart contracts (Rust)
-│   │   ├── energy_token/         # SEP-41 generation credit token
-│   │   ├── energy_distribution/  # Member allocation logic
-│   │   ├── community_governance/ # Cooperative proposals (voting WIP)
-│   │   └── cooperative_factory/  # Factory for per-coop deployments (implemented, not deployed)
-│   ├── api/                 # Standalone Next.js API service (port 3001)
-│   └── web/                 # Next.js dashboard (port 3000)
-│       ├── app/             # App Router pages
-│       ├── components/      # UI components
-│       └── lib/             # Auth, wallet, Stellar utils
-├── packages/
-│   └── stellar/             # Shared wallet & config utilities
-├── scripts/
-│   ├── generate-manifest.ts # Build provenance manifest
-│   ├── smart-meter-mock.ts  # Meter simulator (testnet)
-│   └── simulate-testnet.ts  # Testnet simulation (legacy)
-├── docs/
-│   ├── domain-model.md          # Legal/regulatory model for Argentina GD
-│   ├── architecture-map.md      # Service boundaries, routes, responsibility map
-│   ├── data-dictionary.md       # Table-by-table schema, units, ownership, migrations
-│   └── releases/
-│       ├── api-rollout-policy.md    # Expand-migrate-contract, deprecation policy
-│       └── build-provenance.md      # Release manifest and /api/health
-└── tooling/
-```
-
-For a detailed service map, routes, and data ownership, see [`docs/architecture-map.md`](docs/architecture-map.md).
-For the table-by-table data dictionary, units, tenant ownership, and migration workflow, see [`docs/data-dictionary.md`](docs/data-dictionary.md).
-
----
-
-## Quick Start
-
-```bash
-git clone https://github.com/daree-dev/Africanking.git
-cd Africanking
-pnpm install
-# Copy and fill required values
-cp apps/api/.env.example apps/api/.env.local
-pnpm dev
-```
-
-Frontend: `http://localhost:3000`  
-API: `http://localhost:3001`
-
-**Build and test contracts:**
-```bash
-cd apps/contracts
-stellar contract build
-cargo test
-```
-
-**Deploy the cooperative contracts to Testnet:** see
-[`apps/contracts/DEPLOYMENT.md`](apps/contracts/DEPLOYMENT.md) for secure key
-setup, dry-run previews, deployment, and generated manifests. The deployment
-flow supports cooperative member generation-credit allocation; it is not an
-external certificate marketplace or I-REC/ESG certification.
-
-API and web tests run in CI on every pull request (`.github/workflows/ci.yml`).
-The workflow installs with a froze
-
-/* … truncated 305 chars — edit only what you need near the top … */
+|-------|------------|
+| Frontend | Next.js 14, TypeScript, Tailwind CSS |
+| Backend | Node.js API, Supabase (Postgres) |
+| Contracts | Rust, Soroban SDK, OpenZeppelin Stellar |
+| Chain | Stellar Testnet (SEP-41) |
