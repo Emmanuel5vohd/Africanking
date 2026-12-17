@@ -297,3 +297,8 @@ WASM hash and a tested rollback plan before upgrading.
 ## Service-Level Objectives & Degradation Policy
 
 Operational targets for the cooperative-management platform. Generation credi
+
+## Handsoff notes
+
+<!-- handsoff-issue-225 -->
+- #225: [Roadmap] [Stellar] Build a resilient Soroban transaction submission service
