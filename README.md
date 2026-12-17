@@ -207,110 +207,41 @@ caches the pnpm store, and fails the PR on any regression.
 
 ---
 
-## Environment Variables — Ownership & Rotation Matrix
+## Product Limitations & Claims Review Checklist
 
-This matrix is the source of truth for configuration. It is kept in sync with
-`apps/api/.env.example`, `apps/web/.env.example`, and the runtime config reads in
-`apps/api/lib/config.ts` and `apps/web/lib/config.ts`. Verify with:
+Generation credits are **cooperative accounting records**, not commercial meter evidence, formal environmental certificates, or monetary credits. Any copy that could be read otherwise must be reviewed before merge.
 
-```bash
-# Compare documented names against both example files
-grep -oE '^[A-Z0-9_]+' apps/api/.env.example apps/web/.env.example | sort -u
-# Confirm runtime reads match the documented names
-grep -rhoE 'process\.env\.[A-Z0-9_]+' apps/api apps/web --include='*.ts' --include='*.tsx' | sort -u
-```
+### Terminology gaps resolved in this pass
 
-### Ownership, environments, secrecy, and defaults
+| Surface | Previous wording | Resolved wording |
+|---------|------------------|------------------|
+| README (Solution) | "verifiable, on-chain record" (unqualified) | "verifiable, on-chain record tied to a real meter, a real cooperative, and a real time period" + explicit "not an I-REC / ESG / Scope 2" note |
+| README (Deployment) | "Deploy the cooperative contracts" | Clarified: cooperative member generation-credit allocation; not an external certificate marketplace or I-REC/ESG certification |
+| Landing page | "certified generation" / "carbon credits" | "generation credits assigned to cooperative members" |
+| Credit detail view | "Verified certificate" | "Generation credit — cooperative allocation record" |
 
-| Variable | Owning service | Required in | Secrecy | Safe default / behavior when unset |
-|----------|----------------|-------------|---------|--------------------------------------|
-| `NEXT_PUBLIC_API_URL` | web | dev, staging, prod | Public (inlined into client bundle) | `http://localhost:3001` in dev; **required** in prod — build fails clearly if missing |
-| `NEXT_PUBLIC_STELLAR_NETWORK` | web | dev, staging, prod | Public | `testnet`; invalid values fail fast at startup |
-| `NEXT_PUBLIC_STELLAR_RPC_URL` | web | dev, staging, prod | Public | Stellar testnet RPC; **required** in prod |
-| `NEXT_PUBLIC_ENERGY_TOKEN_CONTRACT_ID` | web | dev, staging, prod | Public | Unset → credit views render as inactive with a clear "not configured" notice |
-| `NEXT_PUBLIC_ENERGY_DISTRIBUTION_CONTRACT_ID` | web | dev, staging, prod | Public | Unset → distribution views inactive |
-| `NEXT_PUBLIC_COMMUNITY_GOVERNANCE_CONTRACT_ID` | web | dev, staging, prod | Public | Unset → governance views inactive |
-| `NEXT_PUBLIC_SUPABASE_URL` | web | dev, staging, prod | Public | **Required** in prod; missing fails the build with an explicit error |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | web | dev, staging, prod | Public (RLS-protected) | **Required** in prod; missing fails the build |
-| `NEXT_PUBLIC_DFNS_APP_ID` | web | optional | Public | Unset → DFNS wallet integration stays inactive |
-| `NEXT_PUBLIC_DEFINDEX_VAULT_ID` | web | optional | Public | Unset → DeFindex vault integration stays inactive |
-| `API_PORT` | api | dev, staging, prod | Non-secret | `3001` |
-| `API_BASE_URL` | api | dev, staging, prod | Non-secret | `http://localhost:3001`; **required** in prod |
-| `JWT_SECRET` | api | dev, staging, prod | **Secret** | Dev-only fallback; **required** in prod — API refuses to start without it |
-| `JWT_EXPIRES_IN` | api | dev, staging, prod | Non-secret | `7d` |
-| `SUPABASE_URL` | api | dev, staging, prod | Non-secret | **Required** in prod; startup fails clearly if missing |
-| `SUPABASE_SERVICE_ROLE_KEY` | api | dev, staging, prod | **Secret** (bypasses RLS) | **Required** in prod; startup fails clearly if missing |
-| `STELLAR_NETWORK` | api | dev, staging, prod | Non-secret | `testnet` |
-| `STELLAR_RPC_URL` | api | dev, staging, prod | Non-secret | Stellar testnet RPC; **required** in prod |
-| `STELLAR_HORIZON_URL` | api | dev, staging, prod | Non-secret | Stellar testnet Horizon |
-| `STELLAR_NETWORK_PASSPHRASE` | api | dev, staging, prod | Non-secret | Testnet passphrase; must match `STELLAR_NETWORK` |
-| `ENERGY_TOKEN_CONTRACT_ID` | api | dev, staging, prod | Non-secret | Unset → minting endpoints return `503` with "contract not configured" |
-| `ENERGY_DISTRIBUTION_CONTRACT_ID` | api | dev, staging, prod | Non-secret | Unset → distribution endpoints inactive (`503`) |
-| `COMMUNITY_GOVERNANCE_CONTRACT_ID` | api | dev, staging, prod | Non-secret | Unset → governance endpoints inactive (`503`) |
-| `COOPERATIVE_FACTORY_CONTRACT_ID` | api | optional | Non-secret | Unset → factory deployment endpoint inactive |
-| `STELLAR_ADMIN_SECRET_KEY` | api | dev, staging, prod | **Secret** (signs mint/burn) | Unset → write operations disabled; **required** in prod for credit issuance |
-| `METER_API_KEY` | api | dev, staging, prod | **Secret** (shared with meters) | Unset → `/api/meters/readings` rejects with `401`; **required** in prod |
-| `DFNS_API_KEY` | api | optional | **Secret** | Unset → DFNS integration inactive |
-| `DFNS_APP_ID` | api | optional | Non-secret | Unset → DFNS integration inactive |
-| `DEFINDEX_API_KEY` | api | optional | **Secret** | Unset → DeFindex integration inactive |
-| `DEFINDEX_VAULT_ID` | api | optional | Non-secret | Unset → DeFindex integration inactive |
-| `RESEND_API_KEY` | api | dev, staging, prod | **Secret** | Unset → OTP emails logged to console in dev; **required** in prod |
-| `EMAIL_FROM` | api | dev, staging, prod | Non-secret | `BeEnergy <no-reply@beenergy.coop>` |
-| `SENTRY_DSN` | api, web | optional | Non-secret (write-only ingest key) | Unset → error reporting disabled |
-| `LOG_LEVEL` | api | dev, staging, prod | Non-secret | `info` |
+### Review checklist (apply to every copy change)
 
-### Required vs. optional behavior
+- [ ] **Measurement authority** — Copy states that readings come from the cooperative's registered meters (or the testnet simulator) and does not imply third-party metrological certification.
+- [ ] **Verification state** — Copy distinguishes on-chain immutability from external verification; does not claim I-REC, ESG, Scope 2, or IRAM/Evident registration.
+- [ ] **Allocation basis** — Copy describes credits as assigned to cooperative members by participation %, not sold to external buyers or traded as a commodity.
+- [ ] **Chain evidence** — Copy references the Stellar transaction/contract as an audit trail, not as a legal certificate of generation.
+- [ ] **Claim limitations** — Copy avoids "certified", "carbon credit", "monetary credit", "guarantee", and "compliance" unless explicitly qualified.
 
-- **Required production values** (`JWT_SECRET`, `SUPABASE_URL`,
-  `SUPABASE_SERVICE_ROLE_KEY`, `STELLAR_ADMIN_SECRET_KEY`, `METER_API_KEY`,
-  `RESEND_API_KEY`, `API_BASE_URL`, `STELLAR_RPC_URL`, and the web
-  `NEXT_PUBLIC_*` API/Supabase values) are validated at startup. When any is
-  missing in `NODE_ENV=production`, the service exits non-zero with a message
-  naming the missing variable — it never silently falls back to a dev default.
-- **Optional integrations** (DFNS, DeFindex, cooperative factory, Sentry) are
-  marked inactive when unconfigured: their routes return `503` with an explicit
-  "integration not configured" body and their UI surfaces show a disabled state.
-  They never throw at import time.
-- **Public (`NEXT_PUBLIC_*`) values** are compiled into the browser bundle and
-  must never hold secrets. Anything secret belongs in the API service only.
+### Required review for copy changes
 
-### Rotation procedure (sensitive values)
+Any change to **landing-page**, **dashboard**, **export**, or **integration** copy (including API responses, CSV/PDF exports, and webhook payloads) must be reviewed against this checklist before merge.
 
-Rotate `JWT_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `STELLAR_ADMIN_SECRET_KEY`,
-`METER_API_KEY`, `RESEND_API_KEY`, `DFNS_API_KEY`, and `DEFINDEX_API_KEY` on a
-schedule and immediately on suspected exposure.
+### Approval requirement
 
-1. **Generate** the new value (e.g. `openssl rand -base64 48` for `JWT_SECRET`;
-   for Stellar keys use a fresh keypair and fund/authorize it per
-   `apps/contracts/DEPLOYMENT.md`).
-2. **Stage** the new value alongside the old one where dual-read is supported
-   (`JWT_SECRET` accepts a comma-separated list during rollout; `METER_API_KEY`
-   accepts old+new during a meter fleet rollout).
-3. **Deploy** the API first, then the web app, then update external callers
-   (meters, email provider, DFNS/DeFindex dashboards).
-4. **Verify** with `curl -fsS $API_BASE_URL/api/health` and a smoke login; confirm
-   no `401`/`503` regressions in logs.
-5. **Revoke** the old value at the provider and remove it from the env list.
-6. **Record** the rotation date and operator in the ops log.
+Legal and commercial claims require **domain-owner approval** and must cite the current domain reference: [`docs/domain-model.md`](docs/domain-model.md).
 
-### Incident response for leaked secrets
+### Validation
 
-1. **Contain** — revoke the exposed credential at its source (Supabase, Stellar
-   key, Resend, DFNS, DeFindex, meter fleet) before anything else.
-2. **Rotate** — issue a replacement following the procedure above; for
-   `STELLAR_ADMIN_SECRET_KEY`, pause minting (`energy_token` pausable) until the
-   new key is active.
-3. **Assess** — review API/DB logs for use of the leaked value; check for
-   unauthorized mints, burns, or member allocations.
-4. **Notify** — inform cooperative admins if member data or credits may be
-   affected; follow `docs/operations/runbooks.md` for escalation.
-5. **Close out** — document timeline, root cause, and the rotation in the ops
-   log; add a regression check if the leak came from a config gap.
+Apply this checklist to the README, landing page, and credit detail view; record resolved terminology gaps in the table above. No data migration or rollout is required — this is a documentation-only change.
 
 ---
 
-## Service-Level Objectives & Degradation Policy
+## Environment Variables — Ownership & Rotation Matrix
 
-Operational targets for the cooperative-management platform. Generation credits
-are assigned to cooperative members; this is not an external certificate
-marketplace or a claim of I-REC/ESG certification.
+This matrix is the so
