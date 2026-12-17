@@ -173,6 +173,85 @@ For a detailed service map, routes, and data ownership, see [`docs/architecture-
 
 ---
 
+## Architecture & Responsibility Map
+
+This section is the quick-reference companion to [`docs/architecture-map.md`](docs/architecture-map.md). Cross-checked against `apps/api/package.json`, `apps/web/package.json`, `package.json`, and the route directories under `apps/api/app/api` and `apps/web/app`.
+
+### Service boundaries, ports, and ownership
+
+| Service | Runtime | Port | Owns | Depends on |
+|---------|---------|------|------|------------|
+| `apps/web` | Next.js App Router (dashboard) | `3000` | UI, session cookies, wallet connect flow | `apps/api` (HTTP), `packages/stellar` |
+| `apps/api` | Standalone Next.js API service | `3001` | Auth (OTP + wallet challenge), meters, readings, credits, members, cooperatives, health | Supabase (Postgres), Stellar RPC, `packages/stellar` |
+| `apps/contracts` | Soroban (Rust) | n/a | On-chain generation credits, member allocation, governance | Stellar Testnet |
+| `packages/stellar` | Shared TS library | n/a | Wallet kit config, network/contract IDs, signing helpers | Stellar Wallets Kit |
+| `scripts/` | Node/TS CLIs | n/a | Build manifest, meter simulator, testnet simulation | `apps/api`, Stellar |
+
+**Dependency direction:** `apps/web → apps/api → (Supabase, Stellar RPC)`; `apps/web` and `apps/api` both consume `packages/stellar`; `apps/contracts` is invoked only through `apps/api` (never directly from the browser). The web app never talks to Supabase or Stellar RPC directly for writes.
+
+### Request flow (generation credit)
+
+```
+Smart meter / simulator
+        │  POST /api/meters/readings  (Bearer meter token)
+        ▼
+apps/api  ── validate meter + cooperative ownership (tenant isolation)
+        │  ── persist reading in Supabase
+        │  ── invoke energy_token.mint + energy_distribution.allocate on Stellar
+        ▼
+apps/web  ── GET /api/credits, /api/members  (JWT from OTP or wallet auth)
+        ▼
+Member dashboard  ── verifies balance on-chain via Stellar explorer
+```
+
+### Active routes (from route directories)
+
+**`apps/api/app/api`** — standalone API (port 3001):
+
+| Route | Purpose |
+|-------|---------|
+| `/api/health` | Liveness + build provenance (see `docs/releases/build-provenance.md`) |
+| `/api/auth/*` | OTP request/verify, wallet challenge/verify, JWT issuance |
+| `/api/cooperatives/*` | Cooperative registration and profile |
+| `/api/members/*` | Member CRUD and participation % |
+| `/api/meters/*` | Meter registration and `POST /api/meters/readings` |
+| `/api/credits/*` | Generation credit listing, allocation, burn/retire |
+
+**`apps/web/app`** — dashboard (port 3000):
+
+| Route | Purpose |
+|-------|---------|
+| `/` | Landing |
+| `/login` | Email + OTP and wallet auth entry |
+| `/dashboard` | Cooperative overview |
+| `/dashboard/members` | Member management |
+| `/dashboard/meters` | Meter management |
+| `/dashboard/credits` | Credit history and verification |
+
+> Route tables are derived from the current `app/api` and `app` directories. If a route is added or removed, update this table and `docs/architecture-map.md` in the same PR.
+
+### Shared packages, contracts, and data stores
+
+| Kind | Location | Notes |
+|------|----------|-------|
+| Shared package | `packages/stellar` | Wallet kit, network config, contract IDs, signing helpers |
+| Contracts | `apps/contracts/energy_token` | SEP-41 generation credit token (deployed) |
+| Contracts | `apps/contracts/energy_distribution` | Proportional member allocation (deployed) |
+| Contracts | `apps/contracts/community_governance` | Cooperative proposals; voting WIP (deployed) |
+| Contracts | `apps/contracts/cooperative_factory` | Per-coop deployment factory (implemented, not deployed) |
+| Data store | Supabase Postgres | Cooperatives, members, meters, readings, credit records, auth sessions |
+| Data store | Stellar Testnet ledger | Token balances, allocations, governance state |
+
+### Component status labels
+
+| Label | Meaning | Components |
+|-------|---------|------------|
+| **Deployed** | Running in the live demo / Testnet | `apps/web`, `apps/api`, `energy_token`, `energy_distribution`, `community_governance` |
+| **Implemented, not deployed** | Code and tests exist; not wired into production | `cooperative_factory`, `scripts/simulate-testnet.ts` (legacy) |
+| **Planned** | Scoped but not yet implemented | Governance voting UI, automated billing reconciliation |
+
+---
+
 ## Quick Start
 
 ```bash
@@ -204,8 +283,26 @@ API and web tests run in CI on every pull request (`.github/workflows/ci.yml`).
 The workflow installs with a frozen lockfile (`pnpm install --frozen-lockfile`),
 caches the pnpm store, and fails the PR on any regression.
 
-## Service-Level Objectives & Degradation Policy
+## Service Verification from a Clean Checkout
 
-Operational targets for the cooperative-management platform. Generation credi
+Prerequisites: Node 20+, pnpm 9+, Rust + `stellar` CLI (for contracts), and a filled `apps/api/.env.local` (Supabase URL/key, Stellar network + contract IDs).
 
-/* … truncated 2534 chars — edit only what you need near the top … */
+```bash
+# 1. Install and start both services
+pnpm install --frozen-lockfile
+pnpm dev
+
+# 2. Verify API liveness and provenance
+curl -s http://localhost:3001/api/health
+# Expected: 200 JSON with status "ok" and build manifest fields
+
+# 3. Verify web dashboard responds
+curl -sI http://localhost:3000/login
+# Expected: 200 OK
+
+# 4. Verify contracts build and pass tests
+cd apps/contracts && stellar contract build && cargo test
+# Expected: all contract tests pass
+```
+
+If `/api/health` fails, check `apps/api/.env.local` and Supabase connectivity first; see `docs/releases/build-provenance.md` for manifest fields and `docs/releases/api-rollout-policy.md` for rollout and rollback guidance.

@@ -7,7 +7,8 @@
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
-    "release:manifest": "node scripts/generate-release-manifest.mjs"
+    "release:manifest": "node scripts/generate-release-manifest.mjs",
+    "docs:verify": "node scripts/verify-architecture-docs.mjs"
   },
   "engines": {
     "node": ">=20"
