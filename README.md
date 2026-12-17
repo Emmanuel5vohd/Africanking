@@ -163,6 +163,7 @@ Africanking/
 ├── docs/
 │   ├── domain-model.md          # Legal/regulatory model for Argentina GD
 │   ├── architecture-map.md      # Service boundaries, routes, responsibility map
+│   ├── data-dictionary.md       # Table-by-table schema, units, ownership, migrations
 │   └── releases/
 │       ├── api-rollout-policy.md    # Expand-migrate-contract, deprecation policy
 │       └── build-provenance.md      # Release manifest and /api/health
@@ -170,6 +171,7 @@ Africanking/
 ```
 
 For a detailed service map, routes, and data ownership, see [`docs/architecture-map.md`](docs/architecture-map.md).
+For the table-by-table data dictionary, units, tenant ownership, and migration workflow, see [`docs/data-dictionary.md`](docs/data-dictionary.md).
 
 ---
 
@@ -208,148 +210,6 @@ caches the pnpm store, and fails the PR on any regression.
 
 ## Local Development Guide (clean checkout)
 
-This guide takes a fresh clone to a running API + web dashboard. BeEnergy is a
-cooperative-management platform: generation credits are assigned to cooperative
-members. It is **not** an external certificate marketplace and makes no
-I-REC/ESG certification claim.
+This guide takes a fresh clone to a running API + web dashboard. BeEnergy is
 
-### Prerequisites
-
-| Tool | Version | Notes |
-|------|---------|-------|
-| Node.js | 20 LTS or newer | Required |
-| pnpm | 9+ (`corepack enable`) | Required — repo uses pnpm workspaces |
-| Rust + `wasm32-unknown-unknown` target | stable | Required only for contracts |
-| Stellar CLI | latest | Required only for contract build/deploy |
-| Supabase project (or local Supabase CLI) | — | Required for API persistence |
-
-### 1. Install dependencies
-
-```bash
-git clone https://github.com/daree-dev/Africanking.git
-cd Africanking
-corepack enable
-pnpm install --frozen-lockfile
-```
-
-Expected outcome: workspace installs with no lockfile drift.
-
-### 2. Environment variables
-
-Copy the example files and fill in values locally. **Never commit `.env*`
-files or real secrets.**
-
-```bash
-cp apps/api/.env.example apps/api/.env.local
-cp apps/web/.env.example apps/web/.env.local   # if present
-```
-
-**Required (API):**
-
-| Variable | Purpose |
-|----------|---------|
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key (client-safe) |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-only key — never expose to the browser |
-| `JWT_SECRET` | Signs session tokens (use a long random local value) |
-| `STELLAR_NETWORK` | `testnet` for local development |
-| `STELLAR_RPC_URL` | Soroban RPC endpoint for the chosen network |
-
-**Optional:**
-
-| Variable | Purpose |
-|----------|---------|
-| `ENERGY_TOKEN_CONTRACT_ID` | Override the deployed `energy_token` contract |
-| `ENERGY_DISTRIBUTION_CONTRACT_ID` | Override the deployed distribution contract |
-| `COMMUNITY_GOVERNANCE_CONTRACT_ID` | Override the governance contract |
-| `API_PORT` | API port (default `3001`) |
-| `NEXT_PUBLIC_API_URL` | Web → API base URL (default `http://localhost:3001`) |
-| `SMART_METER_API_KEY` | Shared key for the meter simulator |
-
-### 3. Database setup
-
-Apply the SQL migrations in `apps/api` (or `supabase/migrations`) to your
-Supabase project before starting the API. For a clean local database, create a
-fresh Supabase project or run the Supabase CLI locally, then apply migrations in
-order. Do not point local development at production data.
-
-### 4. Start API and web
-
-```bash
-pnpm dev
-```
-
-| Service | URL | Notes |
-|---------|-----|-------|
-| Web dashboard | `http://localhost:3000` | Next.js app |
-| API | `http://localhost:3001` | Standalone Next.js API service |
-
-**Proxy behavior:** the web app calls the API via `NEXT_PUBLIC_API_URL`
-(default `http://localhost:3001`). Browser requests to `/api/*` on the web origin
-are proxied/forwarded to the API service; keep both services running together
-under `pnpm dev`.
-
-### 5. Safe local test data
-
-- Use the seeded demo account (`demo@beenergy.coop` / `Demo2026!`) only against a
-  local or testnet database.
-- Use Stellar **Testnet** keys and the meter simulator (`scripts/smart-meter-mock.ts`)
-  to generate sample readings — never use mainnet keys locally.
-- Keep test cooperatives, meters, and members isolated from any shared or
-  production Supabase project.
-
-### 6. Contract toolchain
-
-```bash
-rustup target add wasm32-unknown-unknown
-cd apps/contracts
-stellar contract build
-cargo test
-```
-
-Expected outcome: contracts compile to WASM and the Rust test suite passes.
-
-### 7. Run tests
-
-```bash
-pnpm install --frozen-lockfile
-pnpm test
-```
-
-API and web tests run in CI on every pull request (`.github/workflows/ci.yml`).
-
-### Troubleshooting
-
-- **Database connection / migration errors:** confirm `NEXT_PUBLIC_SUPABASE_URL`
-  and keys match the same project, apply migrations in order, and verify the
-  service-role key is set only on the server. Never paste keys into issues or logs.
-- **Wallet auth failures:** ensure the wallet is on **Testnet**, the challenge
-  has not expired, and the wallet extension is unlocked. Clear stale session
-  storage and retry. Do not share private keys or seed phrases.
-- **Rust target / build failures:** run `rustup target add wasm32-unknown-unknown`
-  and `rustup update`, then rebuild with `stellar contract build`. If a contract
-  fails to link, confirm the Stellar CLI and Soroban SDK versions match the repo.
-- **Port already in use:** stop the conflicting process or set `API_PORT` and
-  `NEXT_PUBLIC_API_URL` consistently.
-
-### Verify the documented flow
-
-From a clean checkout, the following should succeed in order:
-
-```bash
-pnpm install --frozen-lockfile
-cp apps/api/.env.example apps/api/.env.local   # then fill required values
-pnpm dev                                        # web :3000, API :3001
-cd apps/contracts && stellar contract build && cargo test
-```
-
-Record the exact commands and results in the pull request; do not claim
-production readiness from local happy-path testing alone.
-
----
-
-## Service-Level Objectives & Degradation Policy
-
-Operational targets for the cooperative-management platform. Generation credi
-
-/* … truncated 2534 chars — edit only what you need near the top … */
+/* … truncated 5103 chars — edit only what you need near the top … */
