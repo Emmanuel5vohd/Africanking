@@ -85,6 +85,61 @@ Connect wallet → Server issues challenge → User signs with private key
 
 Both methods issue the same JWT and give full platform access.
 
+#### API Authentication, Authorization & Error Semantics
+
+API consumers authenticate with the JWT issued by either login flow. Send it as
+`Authorization: Bearer <token>` on every protected request.
+
+**Login flows**
+
+- **Email + OTP:** `POST /api/auth/otp/request` sends a one-time code; `POST /api/auth/otp/verify` exchanges it for a JWT.
+- **Stellar wallet:** `POST /api/auth/wallet/challenge` returns a nonce; the client signs it with Freighter/xBull/Lobstr and submits the signature to `POST /api/auth/wallet/verify` to receive a JWT.
+
+**Session expiration & revocation**
+
+- JWTs are short-lived (see `JWT_EXPIRES_IN` in `apps/api/.env.example`); clients should refresh by re-running the login flow before expiry.
+- Logging out (`POST /api/auth/logout`) revokes the session server-side; revoked or expired tokens return `401` and must not be retried with the same token.
+- Wallet challenges are single-use and expire after a short window; re-request a challenge if verification fails with `CHALLENGE_EXPIRED`.
+
+**Role / action matrix**
+
+| Action | `member` | `coop_admin` | `platform_admin` |
+|--------|:--------:|:------------:|:----------------:|
+| View own credits & readings | ✅ | ✅ | ✅ |
+| Submit meter readings | ✅ | ✅ | ✅ |
+| Manage cooperative members | ❌ | ✅ | ✅ |
+| Register / manage meters | ❌ | ✅ | ✅ |
+| Mint / distribute generation credits | ❌ | ✅ | ✅ |
+| Manage cooperatives & platform config | ❌ | ❌ | ✅ |
+
+Roles are scoped to the caller's cooperative; cross-tenant access is denied with `403`.
+
+**Common error responses**
+
+All errors return JSON with a stable `code` and a human-readable `message`:
+
+```json
+{ "error": { "code": "UNAUTHORIZED", "message": "Missing or invalid bearer token" } }
+```
+
+| HTTP | `code` | Meaning / recovery |
+|------|--------|--------------------|
+| 400 | `VALIDATION_ERROR` | Malformed payload — fix fields and retry |
+| 401 | `UNAUTHORIZED` | Missing/expired/revoked token — re-authenticate |
+| 401 | `CHALLENGE_EXPIRED` | Wallet nonce expired — request a new challenge |
+| 403 | `FORBIDDEN` | Role lacks permission or wrong tenant — check the matrix above |
+| 404 | `NOT_FOUND` | Resource does not exist in your cooperative |
+| 409 | `CONFLICT` | Duplicate or state conflict — reconcile before retrying |
+| 429 | `RATE_LIMITED` | Too many requests — back off and retry |
+| 500 | `INTERNAL_ERROR` | Server fault — retry with backoff; report if persistent |
+
+**Configuration: public vs. server-only**
+
+- **Public client config** (safe to expose in the browser, prefix `NEXT_PUBLIC_`): `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_STELLAR_NETWORK`, `NEXT_PUBLIC_*_CONTRACT_ID`.
+- **Server-only secrets** (never commit or ship to the client): `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET`, `OTP_*` provider keys, and any signing keys. Keep these in `apps/api/.env.local` only.
+
+See [`apps/api/.env.example`](apps/api/.env.example) and [`apps/web/.env.example`](apps/web/.env.example) for the full list, and the OpenAPI spec for request/response schemas.
+
 ---
 
 ## Stellar Integration
@@ -203,13 +258,6 @@ flow supports cooperative member generation-credit allocation; it is not an
 external certificate marketplace or I-REC/ESG certification.
 
 API and web tests run in CI on every pull request (`.github/workflows/ci.yml`).
-The workflow installs with a frozen lockfile (`pnpm install --frozen-lockfile`),
-caches the pnpm store, and fails the PR on any regression.
+The workflow installs with a froze
 
----
-
-## Local Development Guide (clean checkout)
-
-This guide takes a fresh clone to a running API + web dashboard. BeEnergy is
-
-/* … truncated 5103 chars — edit only what you need near the top … */
+/* … truncated 305 chars — edit only what you need near the top … */
