@@ -204,42 +204,152 @@ API and web tests run in CI on every pull request (`.github/workflows/ci.yml`).
 The workflow installs with a frozen lockfile (`pnpm install --frozen-lockfile`),
 caches the pnpm store, and fails the PR on any regression.
 
-## Service-Level Objectives & Degradation Policy
+---
 
-Operational targets for the cooperative-management platform. Generation credits are assigned to cooperative members; this is **not** an external certificate marketplace and makes **no** I-REC/ESG certification claim. Stellar is the immutable evidence layer; the relational store is the operational system of record.
+## Local Development Guide (clean checkout)
 
-### SLOs
+This guide takes a fresh clone to a running API + web dashboard. BeEnergy is a
+cooperative-management platform: generation credits are assigned to cooperative
+members. It is **not** an external certificate marketplace and makes no
+I-REC/ESG certification claim.
 
-| Area | SLO | Target | Window | Measurement |
-|------|-----|--------|--------|-------------|
-| API availability | Successful (non-5xx) responses on `/api/*` | ≥ 99.5% | 30 days rolling | `http_requests_total` by status class |
-| Reading ingestion latency | `POST /api/meters/readings` p95 | ≤ 800 ms | 30 days rolling | `http_request_duration_seconds` histogram |
-| Chain status freshness | Age of last successful Stellar RPC status check | ≤ 60 s | 30 days rolling | `chain_status_age_seconds` gauge |
-| Data durability | Successful Supabase writes / attempted writes | ≥ 99.9% | 30 days rolling | `db_write_errors_total` vs `db_writes_total` |
+### Prerequisites
 
-Error budget = 100% − SLO target over the window (e.g. API availability budget ≈ 3.6 h/month).
+| Tool | Version | Notes |
+|------|---------|-------|
+| Node.js | 20 LTS or newer | Required |
+| pnpm | 9+ (`corepack enable`) | Required — repo uses pnpm workspaces |
+| Rust + `wasm32-unknown-unknown` target | stable | Required only for contracts |
+| Stellar CLI | latest | Required only for contract build/deploy |
+| Supabase project (or local Supabase CLI) | — | Required for API persistence |
 
-### Degradation policy (user-visible behavior)
+### 1. Install dependencies
 
-| Dependency / SLO at risk | User-visible behavior |
-|--------------------------|-----------------------|
-| API availability budget < 25% | Banner: "Degraded performance — some actions may be slow." Read paths stay up; non-critical writes queued. |
-| Ingestion latency p95 > 800 ms | Readings still accepted; UI shows "Processing" state and retries idempotently. |
-| Chain status stale > 60 s | Chain-backed actions (mint/retire) disabled with "Chain temporarily unavailable — retry shortly"; cached balances shown read-only. |
-| Data durability budget < 25% | Writes fail closed with explicit error; no silent data loss; operators paged. |
+```bash
+git clone https://github.com/daree-dev/Africanking.git
+cd Africanking
+corepack enable
+pnpm install --frozen-lockfile
+```
 
-### Error-budget review & capacity
+Expected outcome: workspace installs with no lockfile drift.
 
-- Weekly review of error-budget burn against the 30-day windows above.
-- When burn rate exceeds 2× the sustainable rate, freeze non-critical rollouts and update capacity assumptions (instance count, DB pool size, RPC rate limits) in the operations runbook.
-- Dashboards and alert rules live in `docs/operations/observability-runbook.md`; alerting is validated against a controlled SLO breach before each release.
+### 2. Environment variables
+
+Copy the example files and fill in values locally. **Never commit `.env*`
+files or real secrets.**
+
+```bash
+cp apps/api/.env.example apps/api/.env.local
+cp apps/web/.env.example apps/web/.env.local   # if present
+```
+
+**Required (API):**
+
+| Variable | Purpose |
+|----------|---------|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key (client-safe) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only key — never expose to the browser |
+| `JWT_SECRET` | Signs session tokens (use a long random local value) |
+| `STELLAR_NETWORK` | `testnet` for local development |
+| `STELLAR_RPC_URL` | Soroban RPC endpoint for the chosen network |
+
+**Optional:**
+
+| Variable | Purpose |
+|----------|---------|
+| `ENERGY_TOKEN_CONTRACT_ID` | Override the deployed `energy_token` contract |
+| `ENERGY_DISTRIBUTION_CONTRACT_ID` | Override the deployed distribution contract |
+| `COMMUNITY_GOVERNANCE_CONTRACT_ID` | Override the governance contract |
+| `API_PORT` | API port (default `3001`) |
+| `NEXT_PUBLIC_API_URL` | Web → API base URL (default `http://localhost:3001`) |
+| `SMART_METER_API_KEY` | Shared key for the meter simulator |
+
+### 3. Database setup
+
+Apply the SQL migrations in `apps/api` (or `supabase/migrations`) to your
+Supabase project before starting the API. For a clean local database, create a
+fresh Supabase project or run the Supabase CLI locally, then apply migrations in
+order. Do not point local development at production data.
+
+### 4. Start API and web
+
+```bash
+pnpm dev
+```
+
+| Service | URL | Notes |
+|---------|-----|-------|
+| Web dashboard | `http://localhost:3000` | Next.js app |
+| API | `http://localhost:3001` | Standalone Next.js API service |
+
+**Proxy behavior:** the web app calls the API via `NEXT_PUBLIC_API_URL`
+(default `http://localhost:3001`). Browser requests to `/api/*` on the web origin
+are proxied/forwarded to the API service; keep both services running together
+under `pnpm dev`.
+
+### 5. Safe local test data
+
+- Use the seeded demo account (`demo@beenergy.coop` / `Demo2026!`) only against a
+  local or testnet database.
+- Use Stellar **Testnet** keys and the meter simulator (`scripts/smart-meter-mock.ts`)
+  to generate sample readings — never use mainnet keys locally.
+- Keep test cooperatives, meters, and members isolated from any shared or
+  production Supabase project.
+
+### 6. Contract toolchain
+
+```bash
+rustup target add wasm32-unknown-unknown
+cd apps/contracts
+stellar contract build
+cargo test
+```
+
+Expected outcome: contracts compile to WASM and the Rust test suite passes.
+
+### 7. Run tests
+
+```bash
+pnpm install --frozen-lockfile
+pnpm test
+```
+
+API and web tests run in CI on every pull request (`.github/workflows/ci.yml`).
+
+### Troubleshooting
+
+- **Database connection / migration errors:** confirm `NEXT_PUBLIC_SUPABASE_URL`
+  and keys match the same project, apply migrations in order, and verify the
+  service-role key is set only on the server. Never paste keys into issues or logs.
+- **Wallet auth failures:** ensure the wallet is on **Testnet**, the challenge
+  has not expired, and the wallet extension is unlocked. Clear stale session
+  storage and retry. Do not share private keys or seed phrases.
+- **Rust target / build failures:** run `rustup target add wasm32-unknown-unknown`
+  and `rustup update`, then rebuild with `stellar contract build`. If a contract
+  fails to link, confirm the Stellar CLI and Soroban SDK versions match the repo.
+- **Port already in use:** stop the conflicting process or set `API_PORT` and
+  `NEXT_PUBLIC_API_URL` consistently.
+
+### Verify the documented flow
+
+From a clean checkout, the following should succeed in order:
+
+```bash
+pnpm install --frozen-lockfile
+cp apps/api/.env.example apps/api/.env.local   # then fill required values
+pnpm dev                                        # web :3000, API :3001
+cd apps/contracts && stellar contract build && cargo test
+```
+
+Record the exact commands and results in the pull request; do not claim
+production readiness from local happy-path testing alone.
 
 ---
 
-## Backup, Restore & Disaster Recovery
+## Service-Level Objectives & Degradation Policy
 
-Operational runbook for the cooperative-management platform. Generation credits are assigned to cooperative members; this is **not** an external certificate marketplace and makes **no** I-REC/ESG certification claim. Stellar is the immutable evidence layer; the relational store is the operational system of record.
+Operational targets for the cooperative-management platform. Generation credi
 
-### RPO / RTO targets
-
-| Data class |
+/* … truncated 2534 chars — edit only what you need near the top … */
