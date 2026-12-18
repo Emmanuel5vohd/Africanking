@@ -243,3 +243,8 @@ Operational runbook for the cooperative-management platform. Generation credits 
 ### RPO / RTO targets
 
 | Data class |
+
+## Handsoff notes
+
+<!-- handsoff-issue-219 -->
+- #219: [Roadmap] [Contracts] Add contract storage schema versioning and upgrade checks
