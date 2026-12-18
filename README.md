@@ -248,3 +248,6 @@ Operational runbook for the cooperative-management platform. Generation credits 
 
 <!-- handsoff-issue-219 -->
 - #219: [Roadmap] [Contracts] Add contract storage schema versioning and upgrade checks
+
+<!-- handsoff-issue-220 -->
+- #220: [Roadmap] [Contracts] Add contract-level event schema and indexer compatibility tests
