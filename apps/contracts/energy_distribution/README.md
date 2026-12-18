@@ -28,10 +28,38 @@ Given a generation amount `total` (in integer subunits) and member weights/perce
 
 Each allocation result exposes per-member detail: member address, weight, base share, remainder bonus, and final allocated amount. This allows auditing each member's share against the generation amount. Allocation events/storage remain compatible with existing persisted state; no migration is required for existing records.
 
+## Versioned Participation Shares
+
+Overwriting the current member percentages would prevent the contract from proving which allocation terms applied to historical generation. Participation shares are therefore versioned on-chain.
+
+### Share-version representation
+
+- Each share configuration is stored as an immutable, bounded version record identified by a monotonically increasing `u32` version number (bounded to `u32::MAX`; further updates fail closed once the bound is reached).
+- A version record captures the member weights/percentages and the ledger timestamp/sequence at which it becomes effective (`effective_at`).
+- The active version pointer is stored separately from the version records, so historical versions are never mutated or deleted.
+- The representation is upgrade-compatible: existing persisted state without version records is treated as version `0` (the legacy/initial configuration), so no destructive migration is required.
+
+### Effective activation
+
+- A share update creates a new version with an `effective_at` activation boundary rather than overwriting the active weights in place.
+- Allocation for a generation record resolves the share version that was effective at the generation's recorded timestamp/sequence, so updates before or after a generation do not retroactively change its outcome.
+- Activation boundaries are explicit: a generation recorded at or after `effective_at` uses the new version; a generation recorded before it uses the prior version.
+
+### Immutability of recorded outcomes
+
+- Once a generation record is written, its allocation outcome and the share version used are fixed. Subsequent share updates cannot alter already recorded allocation outcomes.
+- Each generation record exposes the share version used (`version`), enabling audit of which allocation terms applied to historical generation.
+
 ## Testing
 
-Property-based tests cover member counts, percentage distributions, precision boundaries, and maximum values, asserting the exact-sum invariant and rejection of overflowing/invalid inputs. Contract tests cover invariants, invalid inputs, and upgrade compatibility.
+Property-based tests cover member counts, percentage distributions, precision boundaries, and maximum values, asserting the exact-sum invariant and rejection of overflowing/invalid inputs. Contract tests cover invariants, invalid inputs, and upgrade compatibility, including share updates before/after generation, activation boundaries, and storage/version migration compatibility.
 
 ## Validation
 
 Run the contract test suite (e.g. `cargo test -p energy_distribution`) and report exact commands and results in the PR. Do not claim production readiness based only on local happy-path testing.
+
+## Migration and Rollout
+
+- Existing persisted generation records without a stored version are interpreted as version `0` (legacy configuration); no data rewrite is required.
+- New share updates append version records and advance the active pointer; rollout should verify the version bound (`u32::MAX`) and activation timestamps before deployment.
+- Verify event/storage compatibility and resource or WASM-size impact before deployment.
