@@ -243,3 +243,8 @@ Operational runbook for the cooperative-management platform. Generation credits 
 ### RPO / RTO targets
 
 | Data class |
+
+## Handsoff notes
+
+<!-- handsoff-issue-207 -->
+- #207: [Roadmap] [Data] Add safe soft-delete and deactivation policies
