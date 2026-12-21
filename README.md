@@ -71,3 +71,6 @@ After deployment, verify all registry pointers resolve to the recorded contract 
 
 <!-- handsoff-issue-181 -->
 - #181: [Roadmap] [Metering] Add replay and backfill controls for trusted meter sources
+
+<!-- handsoff-issue-183 -->
+- #183: [Roadmap] [API] Establish consistent request validation and error envelopes
