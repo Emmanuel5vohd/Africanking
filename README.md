@@ -74,3 +74,6 @@ After deployment, verify all registry pointers resolve to the recorded contract 
 
 <!-- handsoff-issue-185 -->
 - #185: [Roadmap] [API] Add cursor pagination and stable ordering to collection endpoints
+
+<!-- handsoff-issue-187 -->
+- #187: [Roadmap] [API] Add optimistic concurrency for review and lifecycle updates
