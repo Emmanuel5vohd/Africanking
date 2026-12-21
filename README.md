@@ -71,3 +71,6 @@ After deployment, verify all registry pointers resolve to the recorded contract 
 
 <!-- handsoff-issue-184 -->
 - #184: [Roadmap] [API] Complete cooperative-scoped authorization for every resource route
+
+<!-- handsoff-issue-185 -->
+- #185: [Roadmap] [API] Add cursor pagination and stable ordering to collection endpoints
