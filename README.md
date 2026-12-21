@@ -74,3 +74,6 @@ After deployment, verify all registry pointers resolve to the recorded contract 
 
 <!-- handsoff-issue-201 -->
 - #201: [Roadmap] [Data] Add indexes for tenant-scoped time-series queries
+
+<!-- handsoff-issue-202 -->
+- #202: [Roadmap] [Data] Define retention and archival policy for raw meter readings
