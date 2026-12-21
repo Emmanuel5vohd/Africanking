@@ -62,7 +62,9 @@ After deployment, verify all registry pointers resolve to the recorded contract 
 
 ### Rollout / recovery notes
 
-- Deployments are additive: existing registry entries and persisted cooperative data are preserved.
-- To roll forward, re-run the script with the same identity; the manifest is overwritten with the new contract IDs and transaction links.
-- To recover, restore the previous manifest and re-point the registry using the recorded contract IDs. No destructive migration is required.
-- Verify event/storage compatibility and WASM-size impact before promoting a new WASM hash to testnet.
+| Data class |
+
+## Handsoff notes
+
+<!-- handsoff-issue-234 -->
+- #234: [Roadmap] [Web] Add a cooperative generation review queue
