@@ -155,3 +155,57 @@ create or replace view cooperative_fk_audit as
 -- Historical readings and credits are never cascaded away; archive or
 -- soft-delete instead of deleting parents that still have children.
 -- ---------------------------------------------------------------------------
+
+-- ---------------------------------------------------------------------------
+-- Tenant isolation via RLS (defense in depth alongside composite FKs).
+-- Assumes a helper that resolves the caller's cooperative from the JWT.
+-- ---------------------------------------------------------------------------
+
+create or replace function current_cooperative_id()
+  returns uuid
+  language sql
+  stable
+as $$
+  select nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'cooperative_id', '')::uuid;
+$$;
+
+alter table cooperatives enable row level security;
+alter table members enable row level security;
+alter table meters enable row level security;
+alter table readings enable row level security;
+alter table credits enable row level security;
+
+drop policy if exists cooperatives_tenant_isolation on cooperatives;
+create policy cooperatives_tenant_isolation on cooperatives
+  using (id = current_cooperative_id())
+  with check (id = current_cooperative_id());
+
+drop policy if exists members_tenant_isolation on members;
+create policy members_tenant_isolation on members
+  using (cooperative_id = current_cooperative_id())
+  with check (cooperative_id = current_cooperative_id());
+
+drop policy if exists meters_tenant_isolation on meters;
+create policy meters_tenant_isolation on meters
+  using (cooperative_id = current_cooperative_id())
+  with check (cooperative_id = current_cooperative_id());
+
+drop policy if exists readings_tenant_isolation on readings;
+create policy readings_tenant_isolation on readings
+  using (cooperative_id = current_cooperative_id())
+  with check (cooperative_id = current_cooperative_id());
+
+drop policy if exists credits_tenant_isolation on credits;
+create policy credits_tenant_isolation on credits
+  using (cooperative_id = current_cooperative_id())
+  with check (cooperative_id = current_cooperative_id());
+
+-- ---------------------------------------------------------------------------
+-- Rollout / rollback strategy:
+--   1. Apply additive changes (composite unique keys, audit view, RLS).
+--   2. Run `select * from cooperative_fk_audit;` and remediate any rows.
+--   3. Enforce composite FKs (already declared above; on existing DBs add
+--      them via `alter table ... add constraint ...` after step 2 is clean).
+--   4. Rollback: drop the composite FK constraints and disable RLS policies;
+--      no data is destroyed by rollback since all FKs are ON DELETE RESTRICT.
+-- ---------------------------------------------------------------------------
