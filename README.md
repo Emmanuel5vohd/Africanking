@@ -71,3 +71,6 @@ After deployment, verify all registry pointers resolve to the recorded contract 
 
 <!-- handsoff-issue-200 -->
 - #200: [Roadmap] [Data] Migrate energy amounts from floating point to exact decimal representation
+
+<!-- handsoff-issue-201 -->
+- #201: [Roadmap] [Data] Add indexes for tenant-scoped time-series queries
