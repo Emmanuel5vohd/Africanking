@@ -41,13 +41,65 @@ create table if not exists readings (
   meter_id uuid not null,
   value numeric not null,
   read_at timestamptz not null default now(),
+  -- Normalized UTC instant (canonical, always populated for new rows).
+  -- read_at is retained for backward compatibility; normalized_at is the
+  -- authoritative UTC timestamp going forward.
+  normalized_at timestamptz,
+  -- Original source timestamp text exactly as delivered by the device/gateway,
+  -- retained for traceability (e.g. "2024-03-31T02:30:00+02:00").
+  source_timestamp text,
+  -- Source UTC offset in minutes (e.g. +120 for +02:00, -300 for -05:00).
+  -- Nullable for legacy rows where the offset was not captured.
+  source_offset_minutes integer,
+  -- Canonical integer subunits for stored energy: watt-hours (Wh).
+  -- value remains the legacy numeric column; energy_wh is the canonical
+  -- integer representation (1 kWh = 1000 Wh). Nullable for legacy rows.
+  energy_wh bigint,
+  -- Quarantine support: rows that fail validation are retained (never deleted)
+  -- with a machine-readable reason visible to cooperative administrators.
+  quarantine_reason text,
+  quarantined_at timestamptz,
   unique (id, cooperative_id),
   -- Reading must reference a meter of the same cooperative.
   constraint readings_meter_cooperative_fk
     foreign key (meter_id, cooperative_id)
     references meters (id, cooperative_id)
-    on delete restrict on update cascade
+    on delete restrict on update cascade,
+  -- Physical bounds: energy must be nonnegative (no silent clamping).
+  constraint readings_value_nonnegative check (value >= 0),
+  constraint readings_energy_wh_nonnegative check (energy_wh is null or energy_wh >= 0),
+  -- Offset must be a plausible UTC offset (-14:00 .. +14:00).
+  constraint readings_source_offset_range
+    check (source_offset_minutes is null or (source_offset_minutes between -840 and 840)),
+  -- Quarantine reason must be present whenever a row is quarantined.
+  constraint readings_quarantine_reason_required
+    check ((quarantined_at is null) = (quarantine_reason is null))
 );
+
+-- Indexes supporting interval/overlap validation and quarantine review.
+create index if not exists readings_meter_normalized_at_idx
+  on readings (meter_id, normalized_at);
+create index if not exists readings_cooperative_quarantine_idx
+  on readings (cooperative_id, quarantined_at)
+  where quarantined_at is not null;
+
+-- ---------------------------------------------------------------------------
+-- Migration notes for readings (safe, backward-compatible):
+--   * All new columns are nullable, so existing rows remain valid.
+--   * Backfill normalized_at from read_at for legacy rows:
+--       update readings set normalized_at = read_at where normalized_at is null;
+--   * Backfill energy_wh from value (kWh -> Wh) where units are known:
+--       update readings set energy_wh = round(value * 1000)::bigint
+--        where energy_wh is null and value >= 0;
+--   * The nonnegative check constraints will fail if legacy rows contain
+--     negative values; audit first:
+--       select id, value from readings where value < 0;
+--     Quarantine (set quarantine_reason/quarantined_at) rather than deleting.
+--   * Overlap behavior per meter is enforced in ingestion: a new reading whose
+--     [normalized_at, normalized_at + interval) overlaps an existing
+--     non-quarantined reading for the same meter is quarantined with reason
+--     'overlapping_interval' (duplicate delivery is idempotent by source key).
+-- ---------------------------------------------------------------------------
 
 create table if not exists credits (
   id uuid primary key default gen_random_uuid(),
