@@ -1,45 +1,70 @@
-# Project
+# Cooperative Generation Credits
 
-## Stellar custody boundaries and minter key rotation
+A cooperative-management product where generation credits are assigned to cooperative members. This is **not** an external certificate marketplace and makes **no** claim of I-REC/ESG certification.
 
-The server-side Stellar minter key is a high-impact secret. It must never be exposed to browser-facing configuration, client bundles, or public build artifacts.
+## Contracts: deployment and verification tooling
 
-### Custody boundaries
+The factory contract is unit-tested; the tooling below lets contributors reliably configure, deploy, and verify it on testnet.
 
-- Signing is isolated to server-side transaction infrastructure. Browser-facing configuration must not contain the minter secret, seed, or any signing material.
-- The minter key is used only for server-side transaction construction and submission. Network passphrase, RPC endpoint, contract manifest, authorization, transaction simulation/resource requirements, and finality checks are explicit server-side configuration.
-- Submitted operations are distinguished from confirmed operations. Timeout and retry recovery must be idempotent so retries cannot duplicate business effects.
-- Generation credits remain assigned to cooperative members; this is not an external certificate marketplace or a claim of I-REC/ESG certification.
+### Prerequisites
 
-### Key provisioning
+- `stellar` CLI (or `soroban` CLI) installed and on `PATH`
+- Rust toolchain with the `wasm32-unknown-unknown` target
+- A dedicated **test identity** for testnet (never reuse a production key)
 
-1. Generate the minter keypair in a controlled server-side environment.
-2. Store the secret only in the server secret manager or deployment secret store; never commit it or place it in browser-facing env vars.
-3. Configure the public key, network passphrase, RPC endpoint, and contract manifest on the server.
-4. Verify the server can simulate and submit transactions without exposing signing material to clients.
+### Signing keys (secure local / CI secret configuration)
 
-### Rotation
+Signing keys are never committed. Provide them via environment variables or your CI secret store:
 
-1. Provision a replacement minter keypair server-side.
-2. Grant the replacement key the required on-chain authorization/role while the current key remains active.
-3. Deploy the replacement key to server-side transaction infrastructure without changing the user-facing API contract.
-4. Rehearse the rotation on testnet, confirming submitted vs. confirmed operations and retry idempotency.
-5. Switch traffic to the replacement key, then revoke the old key.
+```sh
+# Local: export from your secret manager, or use a stellar identity
+export STELLAR_SECRET_KEY="$(stellar keys show <test-identity>)"
+# CI: inject STELLAR_SECRET_KEY from the repository/CI secret configuration
+```
 
-### Access auditing
+The deployment script reads `STELLAR_SECRET_KEY` (or `--identity <name>` to use a locally configured `stellar` identity) and fails closed if neither is provided.
 
-- Restrict access to the minter secret to the minimum server operators and deployment systems required.
-- Audit secret access, deployment changes, and signing infrastructure logs.
-- Review access periodically and after any operator or deployment change.
+### Build, upload, initialize, and deploy a sample cooperative
 
-### Emergency revocation
+```sh
+# 1. Dry run: prints intended addresses, WASM hashes, and parameters without submitting anything
+./scripts/deploy-cooperative.sh --network testnet --dry-run
 
-1. Revoke the compromised minter key on-chain and in the secret store.
-2. Promote the pre-provisioned replacement minter key.
-3. Rotate any related server credentials and review audit logs.
-4. Confirm recovery with a testnet or controlled transaction and verify no duplicate business effects.
+# 2. Real deployment on testnet using a dedicated test identity
+./scripts/deploy-cooperative.sh --network testnet --identity <test-identity>
+```
 
-### Validation
+The script performs, in order:
 
-- Verify production build artifacts contain no secret material.
-- Rehearse a testnet key rotation and confirm the user-facing API contract is unchanged.
+1. Builds the approved WASM artifacts (`cargo build --target wasm32-unknown-unknown --release`).
+2. Uploads the approved WASM hashes to the target network.
+3. Initializes the registry/factory contract with the uploaded WASM hashes.
+4. Deploys a sample cooperative (generation credits assigned to cooperative members).
+
+### Generated manifest
+
+Each run writes `deployments/<network>-manifest.json` recording:
+
+- `network`
+- `wasmHashes` (per contract)
+- `contractIds` (registry/factory and sample cooperative)
+- `transactions` (deployment transaction links)
+
+Commit the manifest for the target network so registry pointers can be verified. Do not commit secrets.
+
+### Verification
+
+After deployment, verify all registry pointers resolve to the recorded contract IDs and WASM hashes:
+
+```sh
+./scripts/deploy-cooperative.sh --network testnet --verify --manifest deployments/testnet-manifest.json
+```
+
+### Rollout / recovery notes
+
+| Data class |
+
+## Handsoff notes
+
+<!-- handsoff-issue-234 -->
+- #234: [Roadmap] [Web] Add a cooperative generation review queue
