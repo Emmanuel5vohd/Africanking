@@ -68,3 +68,6 @@ After deployment, verify all registry pointers resolve to the recorded contract 
 
 <!-- handsoff-issue-234 -->
 - #234: [Roadmap] [Web] Add a cooperative generation review queue
+
+<!-- handsoff-issue-194 -->
+- #194: [Roadmap] [API] Add bounded request sizes and bulk-ingestion quotas
