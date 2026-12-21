@@ -77,3 +77,6 @@ After deployment, verify all registry pointers resolve to the recorded contract 
 
 <!-- handsoff-issue-202 -->
 - #202: [Roadmap] [Data] Define retention and archival policy for raw meter readings
+
+<!-- handsoff-issue-203 -->
+- #203: [Roadmap] [Data] Add immutable audit events for domain state transitions
