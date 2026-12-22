@@ -212,49 +212,27 @@ Aggregates one or more verified readings into a generation credit that can be as
 
 ```
 pending → available   (minting succeeded; tokens exist on-chain)
-available → sold      (tokens transferred to a buyer — planned feature)
-available → retired   (tokens burned on-chain via /api/certificates/retire)
-sold → retired        (buyer retires)
+available → sold      (tokens transferred to a cooperative member)
+available → retired   (tokens burned / retired from circulation)
+sold → retired        (tokens burned / retired after assignment)
 ```
 
-**Token relationship:** 1 token = 1 kWh. `token_amount` mirrors `total_kwh` after minting.
-
----
-
-### `retirements`
-
-Records the on-chain retirement (burn) of a certificate's tokens, providing verifiable proof that the generation credits were used.
-
-| Column | Type | Nullable | Description |
-|--------|------|----------|-------------|
-| `id` | uuid | no | Primary key |
-| `certificate_id` | uuid | no | Foreign key to `certificates.id` |
-| `buyer_address` | text | no | Stellar address of the entity retiring the tokens |
-| `buyer_name` | text | yes | Display name of the retiring party |
-| `buyer_purpose` | enum | no | Reason for retirement: `esg_reporting`, `carbon_offset`, `voluntary_commitment`, `regulatory_compliance`, `other` |
-| `kwh_retired` | numeric | no | kWh value retired (must equal or be less than `certificates.total_kwh`) |
-| `burn_tx_hash` | text | yes | Stellar transaction hash of the burn transaction |
-| `retired_at` | timestamptz | no | Timestamp of retirement (UTC) |
-
----
-
-### `mint_logs`
-
-Audit trail for every minting operation.
-
-| Column | Type | Nullable | Description |
-|--------|------|----------|-------------|
-| `id` | uuid | no | Primary key |
-| `reading_id` | uuid | yes | Foreign key to `readings.id` (if minted from a reading) |
-| `certificate_id` | uuid | yes | Foreign key to `certificates.id` (if minted from a certificate) |
-| `prosumer_address` | text | no | Stellar address that received the minted tokens |
-| `amount_hdrop` | numeric | no | Amount minted in the token's smallest unit (hdrop; 1 kWh = 1 token at the current scale) |
-| `tx_hash` | text | no | Stellar transaction hash |
-| `minted_at` | timestamptz | no | Timestamp of minting (UTC) |
+**Tenant ownership:** Scoped by `cooperative_id`. A certificate is only visible to members of the owning cooperative.
 
 ---
 
 ## Legacy fields and tables
+
+| Item | Location | Owner | Deprecation / removal condition |
+|------|----------|-------|---------------------------------|
+| `prosumers` table name | Database | Platform team | Rename to `members` once all API routes and `apps/web/lib/types/database.ts` are migrated to the `Member` type and no external consumer queries `prosumers` directly. |
+| `readings.prosumer_id` | `readings` table | Platform team | Remove after all readings are backfilled with `meter_id` and the API no longer accepts `prosumer_id` in `createReadingSchema`. |
+| `readings.reading_date` | `readings` table | Platform team | Retain for backward compatibility with date-only imports; remove once all ingestion paths send `reading_timestamp`. |
+| `prosumers.hive_id` | `prosumers` table | Cooperative operations | Retain while cooperatives rely on external hive identifiers; remove when member identity is fully keyed by `stellar_address`. |
+
+---
+
+## Verification from a clean checkout
 
 | Item | Owner | Deprecation condition |
 |------|-------|-----------------------|
