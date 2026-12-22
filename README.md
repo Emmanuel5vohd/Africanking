@@ -69,5 +69,8 @@ After deployment, verify all registry pointers resolve to the recorded contract 
 <!-- handsoff-issue-234 -->
 - #234: [Roadmap] [Web] Add a cooperative generation review queue
 
-<!-- handsoff-issue-180 -->
-- #180: [Roadmap] [Metering] Build a canonical ingestion adapter interface
+<!-- handsoff-issue-196 -->
+- #196: [Roadmap] [API] Remove or formally deprecate the legacy prosumers proxy
+
+<!-- handsoff-issue-199 -->
+- #199: [Roadmap] [Data] Add database-enforced uniqueness for meter and event identities
