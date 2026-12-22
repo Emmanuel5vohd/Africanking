@@ -41,13 +41,65 @@ create table if not exists readings (
   meter_id uuid not null,
   value numeric not null,
   read_at timestamptz not null default now(),
+  -- Normalized UTC instant (canonical, always populated for new rows).
+  -- read_at is retained for backward compatibility; normalized_at is the
+  -- authoritative UTC timestamp going forward.
+  normalized_at timestamptz,
+  -- Original source timestamp text exactly as delivered by the device/gateway,
+  -- retained for traceability (e.g. "2024-03-31T02:30:00+02:00").
+  source_timestamp text,
+  -- Source UTC offset in minutes (e.g. +120 for +02:00, -300 for -05:00).
+  -- Nullable for legacy rows where the offset was not captured.
+  source_offset_minutes integer,
+  -- Canonical integer subunits for stored energy: watt-hours (Wh).
+  -- value remains the legacy numeric column; energy_wh is the canonical
+  -- integer representation (1 kWh = 1000 Wh). Nullable for legacy rows.
+  energy_wh bigint,
+  -- Quarantine support: rows that fail validation are retained (never deleted)
+  -- with a machine-readable reason visible to cooperative administrators.
+  quarantine_reason text,
+  quarantined_at timestamptz,
   unique (id, cooperative_id),
   -- Reading must reference a meter of the same cooperative.
   constraint readings_meter_cooperative_fk
     foreign key (meter_id, cooperative_id)
     references meters (id, cooperative_id)
-    on delete restrict on update cascade
+    on delete restrict on update cascade,
+  -- Physical bounds: energy must be nonnegative (no silent clamping).
+  constraint readings_value_nonnegative check (value >= 0),
+  constraint readings_energy_wh_nonnegative check (energy_wh is null or energy_wh >= 0),
+  -- Offset must be a plausible UTC offset (-14:00 .. +14:00).
+  constraint readings_source_offset_range
+    check (source_offset_minutes is null or (source_offset_minutes between -840 and 840)),
+  -- Quarantine reason must be present whenever a row is quarantined.
+  constraint readings_quarantine_reason_required
+    check ((quarantined_at is null) = (quarantine_reason is null))
 );
+
+-- Indexes supporting interval/overlap validation and quarantine review.
+create index if not exists readings_meter_normalized_at_idx
+  on readings (meter_id, normalized_at);
+create index if not exists readings_cooperative_quarantine_idx
+  on readings (cooperative_id, quarantined_at)
+  where quarantined_at is not null;
+
+-- ---------------------------------------------------------------------------
+-- Migration notes for readings (safe, backward-compatible):
+--   * All new columns are nullable, so existing rows remain valid.
+--   * Backfill normalized_at from read_at for legacy rows:
+--       update readings set normalized_at = read_at where normalized_at is null;
+--   * Backfill energy_wh from value (kWh -> Wh) where units are known:
+--       update readings set energy_wh = round(value * 1000)::bigint
+--        where energy_wh is null and value >= 0;
+--   * The nonnegative check constraints will fail if legacy rows contain
+--     negative values; audit first:
+--       select id, value from readings where value < 0;
+--     Quarantine (set quarantine_reason/quarantined_at) rather than deleting.
+--   * Overlap behavior per meter is enforced in ingestion: a new reading whose
+--     [normalized_at, normalized_at + interval) overlaps an existing
+--     non-quarantined reading for the same meter is quarantined with reason
+--     'overlapping_interval' (duplicate delivery is idempotent by source key).
+-- ---------------------------------------------------------------------------
 
 create table if not exists credits (
   id uuid primary key default gen_random_uuid(),
@@ -347,4 +399,58 @@ create policy prosumers_select on prosumers for select
 --   * member/meter/reading composite FKs: ON DELETE RESTRICT, ON UPDATE CASCADE
 -- Historical readings and credits are never cascaded away; archive or
 -- soft-delete instead of deleting parents that still have children.
+-- ---------------------------------------------------------------------------
+
+-- ---------------------------------------------------------------------------
+-- Tenant isolation via RLS (defense in depth alongside composite FKs).
+-- Assumes a helper that resolves the caller's cooperative from the JWT.
+-- ---------------------------------------------------------------------------
+
+create or replace function current_cooperative_id()
+  returns uuid
+  language sql
+  stable
+as $$
+  select nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'cooperative_id', '')::uuid;
+$$;
+
+alter table cooperatives enable row level security;
+alter table members enable row level security;
+alter table meters enable row level security;
+alter table readings enable row level security;
+alter table credits enable row level security;
+
+drop policy if exists cooperatives_tenant_isolation on cooperatives;
+create policy cooperatives_tenant_isolation on cooperatives
+  using (id = current_cooperative_id())
+  with check (id = current_cooperative_id());
+
+drop policy if exists members_tenant_isolation on members;
+create policy members_tenant_isolation on members
+  using (cooperative_id = current_cooperative_id())
+  with check (cooperative_id = current_cooperative_id());
+
+drop policy if exists meters_tenant_isolation on meters;
+create policy meters_tenant_isolation on meters
+  using (cooperative_id = current_cooperative_id())
+  with check (cooperative_id = current_cooperative_id());
+
+drop policy if exists readings_tenant_isolation on readings;
+create policy readings_tenant_isolation on readings
+  using (cooperative_id = current_cooperative_id())
+  with check (cooperative_id = current_cooperative_id());
+
+drop policy if exists credits_tenant_isolation on credits;
+create policy credits_tenant_isolation on credits
+  using (cooperative_id = current_cooperative_id())
+  with check (cooperative_id = current_cooperative_id());
+
+-- ---------------------------------------------------------------------------
+-- Rollout / rollback strategy:
+--   1. Apply additive changes (composite unique keys, audit view, RLS).
+--   2. Run `select * from cooperative_fk_audit;` and remediate any rows.
+--   3. Enforce composite FKs (already declared above; on existing DBs add
+--      them via `alter table ... add constraint ...` after step 2 is clean).
+--   4. Rollback: drop the composite FK constraints and disable RLS policies;
+--      no data is destroyed by rollback since all FKs are ON DELETE RESTRICT.
 -- ---------------------------------------------------------------------------
