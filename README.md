@@ -69,8 +69,8 @@ After deployment, verify all registry pointers resolve to the recorded contract 
 <!-- handsoff-issue-234 -->
 - #234: [Roadmap] [Web] Add a cooperative generation review queue
 
-<!-- handsoff-issue-181 -->
-- #181: [Roadmap] [Metering] Add replay and backfill controls for trusted meter sources
+<!-- handsoff-issue-196 -->
+- #196: [Roadmap] [API] Remove or formally deprecate the legacy prosumers proxy
 
-<!-- handsoff-issue-183 -->
-- #183: [Roadmap] [API] Establish consistent request validation and error envelopes
+<!-- handsoff-issue-199 -->
+- #199: [Roadmap] [Data] Add database-enforced uniqueness for meter and event identities
