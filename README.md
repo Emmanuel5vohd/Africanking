@@ -69,14 +69,8 @@ After deployment, verify all registry pointers resolve to the recorded contract 
 <!-- handsoff-issue-234 -->
 - #234: [Roadmap] [Web] Add a cooperative generation review queue
 
-<!-- handsoff-issue-200 -->
-- #200: [Roadmap] [Data] Migrate energy amounts from floating point to exact decimal representation
+<!-- handsoff-issue-196 -->
+- #196: [Roadmap] [API] Remove or formally deprecate the legacy prosumers proxy
 
-<!-- handsoff-issue-201 -->
-- #201: [Roadmap] [Data] Add indexes for tenant-scoped time-series queries
-
-<!-- handsoff-issue-202 -->
-- #202: [Roadmap] [Data] Define retention and archival policy for raw meter readings
-
-<!-- handsoff-issue-203 -->
-- #203: [Roadmap] [Data] Add immutable audit events for domain state transitions
+<!-- handsoff-issue-199 -->
+- #199: [Roadmap] [Data] Add database-enforced uniqueness for meter and event identities
