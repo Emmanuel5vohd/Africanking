@@ -14,14 +14,46 @@ create table if not exists cooperatives (
   created_at timestamptz not null default now()
 );
 
+-- Canonical member identity (#205): authentication identities are separated
+-- from cooperative membership. A member is a person/entity; auth_identities
+-- link external authentication subjects (e.g. Supabase auth users) to a
+-- member; cooperative_memberships link members to cooperatives.
 create table if not exists members (
   id uuid primary key default gen_random_uuid(),
-  cooperative_id uuid not null references cooperatives(id) on delete cascade,
   display_name text not null,
   created_at timestamptz not null default now()
 );
 
+-- Legacy compatibility: cooperative_id is retained on members for backward
+-- compatible reads during the documented sunset period. New code must use
+-- cooperative_memberships. It is nullable so a member can belong to multiple
+-- cooperatives.
+alter table members add column if not exists cooperative_id uuid references cooperatives(id) on delete set null;
+
 create index if not exists members_cooperative_id_idx on members(cooperative_id);
+
+create table if not exists auth_identities (
+  id uuid primary key default gen_random_uuid(),
+  member_id uuid not null references members(id) on delete cascade,
+  provider text not null,
+  subject text not null,
+  created_at timestamptz not null default now(),
+  constraint auth_identities_provider_subject_key unique (provider, subject)
+);
+
+create index if not exists auth_identities_member_id_idx on auth_identities(member_id);
+
+create table if not exists cooperative_memberships (
+  id uuid primary key default gen_random_uuid(),
+  cooperative_id uuid not null references cooperatives(id) on delete cascade,
+  member_id uuid not null references members(id) on delete cascade,
+  role text not null default 'member' check (role in ('member', 'admin')),
+  created_at timestamptz not null default now(),
+  constraint cooperative_memberships_cooperative_member_key unique (cooperative_id, member_id)
+);
+
+create index if not exists cooperative_memberships_cooperative_id_idx on cooperative_memberships(cooperative_id);
+create index if not exists cooperative_memberships_member_id_idx on cooperative_memberships(member_id);
 
 -- ---------------------------------------------------------------------------
 -- Meter identity and serial-number policy (issue #179)
