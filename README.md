@@ -69,11 +69,8 @@ After deployment, verify all registry pointers resolve to the recorded contract 
 <!-- handsoff-issue-234 -->
 - #234: [Roadmap] [Web] Add a cooperative generation review queue
 
-<!-- handsoff-issue-184 -->
-- #184: [Roadmap] [API] Complete cooperative-scoped authorization for every resource route
+<!-- handsoff-issue-196 -->
+- #196: [Roadmap] [API] Remove or formally deprecate the legacy prosumers proxy
 
-<!-- handsoff-issue-185 -->
-- #185: [Roadmap] [API] Add cursor pagination and stable ordering to collection endpoints
-
-<!-- handsoff-issue-187 -->
-- #187: [Roadmap] [API] Add optimistic concurrency for review and lifecycle updates
+<!-- handsoff-issue-199 -->
+- #199: [Roadmap] [Data] Add database-enforced uniqueness for meter and event identities
