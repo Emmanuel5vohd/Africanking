@@ -4,16 +4,12 @@
   "private": true,
   "description": "Cooperative management API",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "build": "tsc -p tsconfig.json",
-    "start": "node dist/index.js",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "db:migrate": "node scripts/migrate.js",
-    "db:migrate:expand": "node scripts/migrate.js --phase expand",
-    "db:migrate:contract": "node scripts/migrate.js --phase contract",
-    "release:check": "node scripts/release-check.js"
+    "dev": "next dev --port 3001",
+    "build": "next build",
+    "start": "next start --port 3001",
+    "test:api": "vitest run __tests__",
+    "openapi:generate": "tsx scripts/generate-openapi.ts",
+    "openapi:check": "tsx scripts/generate-openapi.ts --check"
   },
   "dependencies": {
     "express": "^4.19.2",
