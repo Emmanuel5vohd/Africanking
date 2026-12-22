@@ -1,20 +1,16 @@
 {
-  "name": "cooperative-credits",
+  "name": "handsoff",
   "version": "0.1.0",
   "private": true,
+  "description": "Handsoff cooperative energy management platform",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "next lint",
-    "i18n:check": "node scripts/i18n-check.mjs"
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "release:manifest": "node scripts/generate-release-manifest.mjs",
+    "docs:verify": "node scripts/verify-architecture-docs.mjs"
   },
-  "dependencies": {
-    "next": "14.2.5",
-    "react": "18.3.1",
-    "react-dom": "18.3.1"
-  },
-  "devDependencies": {
-    "typescript": "5.5.4"
+  "engines": {
+    "node": ">=20"
   }
 }
