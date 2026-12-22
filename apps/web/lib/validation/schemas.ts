@@ -247,10 +247,12 @@ const meterReadingV1 = z.object({
       }
     }
   }
-})
+}
+
+const meterReadingV1 = meterReadingV1Base.superRefine(validateMeterReading)
 
 /** V2 reading — adds stable source identity for idempotency */
-const meterReadingV2 = meterReadingV1.extend({
+const meterReadingV2 = meterReadingV1Base.extend({
   /**
    * Stable event ID emitted by the device or HES/MDM.
    * Used as the idempotency key alongside meter_id + interval.
@@ -262,7 +264,7 @@ const meterReadingV2 = meterReadingV1.extend({
    * Stored verbatim for audit; not used in business logic.
    */
   source_metadata: z.record(z.unknown()).optional(),
-})
+}).superRefine(validateMeterReading)
 
 // Re-exported bounds for callers that need to surface them in errors/UI.
 export const READING_INTERVAL_BOUNDS = {

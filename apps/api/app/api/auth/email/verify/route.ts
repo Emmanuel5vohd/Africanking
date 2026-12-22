@@ -6,6 +6,7 @@ import { signJWT } from "@/lib/auth/jwt"
 import { setSessionCookie } from "@/lib/auth/session"
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit"
 import { isDfnsConfigured, getOrCreateStellarWallet } from "@/lib/dfns"
+import { callDependency } from "@/server/dependencies/resilience"
 
 const TOKEN_TTL_MS = 10 * 60 * 1000
 const MAX_VERIFY_ATTEMPTS = 5
@@ -149,7 +150,11 @@ export async function POST(req: NextRequest) {
 
       if (isDfnsConfigured()) {
         // DFNS: create a managed Stellar wallet — user never touches keys
-        const wallet = await getOrCreateStellarWallet(userId)
+        const wallet = await callDependency(
+          "provider",
+          () => getOrCreateStellarWallet(userId),
+          { timeoutMs: 10_000, maxConcurrency: 4 }
+        )
         stellarAddress = wallet.stellarAddress
         dfnsWalletId = wallet.walletId
       } else {
